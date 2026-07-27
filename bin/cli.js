@@ -6,11 +6,17 @@
 // Phase 2: npm dependency safety scan (publish age, downloads, install
 //          scripts, known OSV advisories) via package.json - no cloning,
 //          no `npm install`.
+// Phase 3: generates an isolated Docker sandbox definition (`sandbox`
+//          subcommand) - the repo is cloned INSIDE the container, so
+//          host SSH keys/credentials/browser profiles are never exposed.
 
+import { mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseGithubUrl, fetchRepoData, fetchRecentCommits, fetchOwnerData, fetchRepoFile } from '../lib/github.js';
 import { fetchPackageMetadata, fetchMonthlyDownloads, resolveLikelyVersion } from '../lib/npm-registry.js';
 import { queryOsv } from '../lib/osv.js';
 import { SEVERITY, worstSeverity } from '../lib/severity.js';
+import { generateSandbox } from '../lib/sandbox.js';
 import {
   checkRepoAge,
   checkPopularity,
@@ -153,17 +159,63 @@ async function run(targetUrl) {
   console.log(`\nVerdict: ${verdict} - ${VERDICT_SUMMARY[verdict]}`);
 }
 
+async function runSandbox(targetUrl) {
+  const { owner, repo } = parseGithubUrl(targetUrl);
+
+  console.log(`Generating an isolated sandbox for: ${owner}/${repo}\n`);
+
+  const { dockerfile, runScript, scripts, hasPackageJson, packageManagerName, nodeMajor, imageName } =
+    await generateSandbox({ owner, repo });
+
+  const outDir = join(process.cwd(), `sandbox-${owner}-${repo}`.toLowerCase());
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'Dockerfile'), dockerfile);
+  writeFileSync(join(outDir, 'run.sh'), runScript);
+  chmodSync(join(outDir, 'run.sh'), 0o755);
+
+  if (hasPackageJson) {
+    console.log(`Detected: Node ${nodeMajor}, package manager: ${packageManagerName}`);
+    console.log(`npm scripts found in package.json: ${scripts.length > 0 ? scripts.join(', ') : 'none'}\n`);
+  } else {
+    console.log('No package.json found at repo root - this may not be a Node.js project.');
+    console.log("The sandbox will still clone the repo, but won't run an install step;");
+    console.log("you'll need to set up the environment manually inside the container.\n");
+  }
+  console.log('Wrote:');
+  console.log(`  ${join(outDir, 'Dockerfile')}`);
+  console.log(`  ${join(outDir, 'run.sh')}\n`);
+  console.log('The repo is cloned INSIDE the container at build time - no bind mounts,');
+  console.log('so nothing on your host (SSH keys, credentials, browser profiles) is ever');
+  console.log('reachable from it. Review the Dockerfile before running it.\n');
+  console.log('To build and run:');
+  console.log(`  ${outDir}/run.sh\n`);
+  console.log('Or manually:');
+  console.log(`  docker build -t ${imageName} ${outDir}`);
+  console.log(`  docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges ${imageName}`);
+}
+
 // Only auto-run when executed directly (not when imported for tests).
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const targetUrl = process.argv[2];
+  const [, , arg1, arg2] = process.argv;
 
-  if (!targetUrl) {
+  const usage = () => {
     console.error('Usage: interview-guard <github-repo-url>');
+    console.error('       interview-guard sandbox <github-repo-url>');
     process.exit(1);
-  }
+  };
 
-  run(targetUrl).catch((err) => {
-    console.error(`Error: ${err.message}`);
-    process.exit(1);
-  });
+  if (arg1 === 'sandbox') {
+    if (!arg2) usage();
+    runSandbox(arg2).catch((err) => {
+      console.error(`Error: ${err.message}`);
+      process.exit(1);
+    });
+  } else if (!arg1) {
+    usage();
+  } else {
+    run(arg1).catch((err) => {
+      console.error(`Error: ${err.message}`);
+      process.exit(1);
+    });
+  }
 }
