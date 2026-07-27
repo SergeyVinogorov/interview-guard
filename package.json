@@ -1,0 +1,32 @@
+{
+  "name": "interview-guard",
+  "version": "1.0.0",
+  "description": "Pre-flight safety check for take-home coding assessment repos, before you clone/install/run anything.",
+  "type": "module",
+  "main": "bin/cli.js",
+  "bin": {
+    "interview-guard": "./bin/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SergeyVinogorov/interview-guard.git"
+  },
+  "keywords": [
+    "security",
+    "cli",
+    "job-search",
+    "supply-chain"
+  ],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/SergeyVinogorov/interview-guard/issues"
+  },
+  "homepage": "https://github.com/SergeyVinogorov/interview-guard#readme"
+}
