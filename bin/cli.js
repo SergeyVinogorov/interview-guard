@@ -12,8 +12,9 @@
 // Phase 4: a plain-language summary (verdict + top specific reasons) is
 //          printed before the technical detail sections.
 
-import { mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdirSync, writeFileSync, chmodSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseGithubUrl, fetchRepoData, fetchRecentCommits, fetchOwnerData, fetchRepoFile } from '../lib/github.js';
 import { fetchPackageMetadata, fetchMonthlyDownloads, resolveLikelyVersion } from '../lib/npm-registry.js';
 import { queryOsv } from '../lib/osv.js';
@@ -204,7 +205,21 @@ async function runSandbox(targetUrl) {
 }
 
 // Only auto-run when executed directly (not when imported for tests).
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Compares realpaths rather than raw strings because npm/npx always invoke
+// this via a symlink (node_modules/.bin/interview-guard -> ../bin/cli.js),
+// and import.meta.url resolves through symlinks while process.argv[1]
+// doesn't - a naive string comparison silently never matches when the tool
+// is actually installed, which is the primary way anyone runs it.
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
   const [, , arg1, arg2] = process.argv;
 
   const usage = () => {
