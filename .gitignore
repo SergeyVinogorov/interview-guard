@@ -1,6 +1,9 @@
 # JetBrains IDE
 .idea/
 
+# interview-guard's own generated sandbox output (`interview-guard sandbox <url>`)
+/sandbox-*/
+
 # Logs
 logs
 *.log
