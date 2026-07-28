@@ -1,5 +1,5 @@
 {
-  "name": "interview-guard",
+  "name": "interview-guard-cli",
   "version": "1.0.0",
   "description": "Pre-flight safety check for take-home coding assessment repos, before you clone/install/run anything.",
   "type": "module",
@@ -7,6 +7,10 @@
   "bin": {
     "interview-guard": "./bin/cli.js"
   },
+  "files": [
+    "bin",
+    "lib"
+  ],
   "engines": {
     "node": ">=18"
   },
