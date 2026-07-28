@@ -164,7 +164,7 @@ async function runSandbox(targetUrl) {
 
   console.log(`Generating an isolated sandbox for: ${owner}/${repo}\n`);
 
-  const { dockerfile, runScript, scripts, hasPackageJson, packageManagerName, nodeMajor, imageName } =
+  const { dockerfile, runScript, scripts, hasPackageJson, packageManagerName, nodeMajor, devPort, imageName } =
     await generateSandbox({ owner, repo });
 
   const outDir = join(process.cwd(), `sandbox-${owner}-${repo}`.toLowerCase());
@@ -175,7 +175,8 @@ async function runSandbox(targetUrl) {
 
   if (hasPackageJson) {
     console.log(`Detected: Node ${nodeMajor}, package manager: ${packageManagerName}`);
-    console.log(`npm scripts found in package.json: ${scripts.length > 0 ? scripts.join(', ') : 'none'}\n`);
+    console.log(`npm scripts found in package.json: ${scripts.length > 0 ? scripts.join(', ') : 'none'}`);
+    console.log(`Guessed dev server port: ${devPort} (confirm against the app's own startup output)\n`);
   } else {
     console.log('No package.json found at repo root - this may not be a Node.js project.');
     console.log("The sandbox will still clone the repo, but won't run an install step;");
@@ -191,7 +192,11 @@ async function runSandbox(targetUrl) {
   console.log(`  ${outDir}/run.sh\n`);
   console.log('Or manually:');
   console.log(`  docker build -t ${imageName} ${outDir}`);
-  console.log(`  docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges ${imageName}`);
+  console.log(
+    `  docker run --rm -it --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:${devPort}:${devPort} ${imageName}`,
+  );
+  console.log('\nIf it serves a web app, view it in a private/incognito browser window with');
+  console.log('no extensions - the app runs in your real browser, not inside Docker.');
 }
 
 // Only auto-run when executed directly (not when imported for tests).
