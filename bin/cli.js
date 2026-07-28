@@ -9,6 +9,8 @@
 // Phase 3: generates an isolated Docker sandbox definition (`sandbox`
 //          subcommand) - the repo is cloned INSIDE the container, so
 //          host SSH keys/credentials/browser profiles are never exposed.
+// Phase 4: a plain-language summary (verdict + top specific reasons) is
+//          printed before the technical detail sections.
 
 import { mkdirSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,6 +19,8 @@ import { fetchPackageMetadata, fetchMonthlyDownloads, resolveLikelyVersion } fro
 import { queryOsv } from '../lib/osv.js';
 import { SEVERITY, worstSeverity } from '../lib/severity.js';
 import { generateSandbox } from '../lib/sandbox.js';
+import { buildSummary } from '../lib/report.js';
+import { red, yellow, dim } from '../lib/colors.js';
 import {
   checkRepoAge,
   checkPopularity,
@@ -33,12 +37,6 @@ import {
   checkDependencyOsv,
 } from '../lib/checks/dependency-checks.js';
 
-const VERDICT_SUMMARY = {
-  GREEN: 'No major red flags found. Still use your own judgment before running any code.',
-  YELLOW: 'Some suspicious signals found. Review the flags below before proceeding.',
-  RED: 'Strong red flags found. Treat this repo as untrusted - do not clone/install/run without isolation.',
-};
-
 // Findings use INFO/YELLOW/RED; the overall verdict uses GREEN/YELLOW/RED.
 // A cleanest-finding of INFO (or no findings at all) means an overall
 // verdict of GREEN.
@@ -46,9 +44,12 @@ function toVerdict(worst) {
   return worst === SEVERITY.INFO ? 'GREEN' : worst;
 }
 
+const SEVERITY_COLOR = { RED: red, YELLOW: yellow, INFO: dim };
+
 function printFindings(findings) {
   for (const f of findings) {
-    console.log(`[${f.severity}] ${f.message}`);
+    const colorTag = SEVERITY_COLOR[f.severity] ?? ((text) => text);
+    console.log(`  ${colorTag(`[${f.severity}]`)} ${f.message}`);
   }
 }
 
@@ -145,18 +146,21 @@ async function runDependencyScan(owner, repo, defaultBranch) {
 async function run(targetUrl) {
   const { owner, repo } = parseGithubUrl(targetUrl);
 
-  console.log(`Checking repository: ${owner}/${repo}\n`);
-  console.log('--- Repo legitimacy ---\n');
-
   const { repoData, findings: repoFindings } = await runRepoChecks(owner, repo);
+  const dependencyFindings = await runDependencyScan(owner, repo, repoData.default_branch);
+  const allFindings = [...repoFindings, ...dependencyFindings];
+  const verdict = toVerdict(worstSeverity(allFindings));
+
+  console.log(`interview-guard report: ${owner}/${repo}\n`);
+  console.log(buildSummary({ targetUrl, verdict, findings: allFindings }));
+
+  console.log(`\n${'-'.repeat(60)}\nDetails\n${'-'.repeat(60)}\n`);
+
+  console.log('Repo legitimacy:');
   printFindings(repoFindings);
 
-  console.log('\n--- Dependency scan (npm) ---\n');
-  const dependencyFindings = await runDependencyScan(owner, repo, repoData.default_branch);
+  console.log('\nDependency scan (npm):');
   printFindings(dependencyFindings);
-
-  const verdict = toVerdict(worstSeverity([...repoFindings, ...dependencyFindings]));
-  console.log(`\nVerdict: ${verdict} - ${VERDICT_SUMMARY[verdict]}`);
 }
 
 async function runSandbox(targetUrl) {
