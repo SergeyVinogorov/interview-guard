@@ -79,9 +79,22 @@ Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) to ac
 - It only understands npm/Node.js projects for now (Python/`requirements.txt` support is a likely next step).
 - The sandbox is a strong isolation boundary, not a perfect one — see the project discussion for context on Docker vs. VM-level isolation if you want to go further.
 
+## Development
+
+```
+npm test
+```
+
+Runs the test suite (`node:test`, no extra dependencies) — checks logic, report formatting,
+the GitHub/npm/OSV API clients (mocked), sandbox generation, and the full CLI pipeline.
+
 ## Contributing
 
 Issues and PRs welcome: https://github.com/SergeyVinogorov/interview-guard
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md).
 
 ## License
 

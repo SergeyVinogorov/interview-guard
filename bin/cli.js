@@ -54,7 +54,7 @@ function printFindings(findings) {
   }
 }
 
-async function runRepoChecks(owner, repo) {
+export async function runRepoChecks(owner, repo) {
   const repoData = await fetchRepoData(owner, repo);
   const [commits, ownerData] = await Promise.all([
     fetchRecentCommits(owner, repo, repoData.default_branch),
@@ -95,7 +95,7 @@ async function scanDependency(name) {
   ].filter(Boolean);
 }
 
-async function runDependencyScan(owner, repo, defaultBranch) {
+export async function runDependencyScan(owner, repo, defaultBranch) {
   const raw = await fetchRepoFile(owner, repo, 'package.json', defaultBranch);
   if (raw === null) {
     return [
@@ -144,7 +144,7 @@ async function runDependencyScan(owner, repo, defaultBranch) {
   return findings;
 }
 
-async function run(targetUrl) {
+export async function run(targetUrl) {
   const { owner, repo } = parseGithubUrl(targetUrl);
 
   const { repoData, findings: repoFindings } = await runRepoChecks(owner, repo);
@@ -164,7 +164,7 @@ async function run(targetUrl) {
   printFindings(dependencyFindings);
 }
 
-async function runSandbox(targetUrl) {
+export async function runSandbox(targetUrl) {
   const { owner, repo } = parseGithubUrl(targetUrl);
 
   console.log(`Generating an isolated sandbox for: ${owner}/${repo}\n`);
