@@ -5,7 +5,7 @@
   "type": "module",
   "main": "bin/cli.js",
   "bin": {
-    "interview-guard": "./bin/cli.js"
+    "interview-guard": "bin/cli.js"
   },
   "files": [
     "bin",
